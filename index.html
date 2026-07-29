@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10진수 → 2진수 변환기</title>
+<!-- 인라인 이모지 파비콘 (외부 파일 없이 오프라인 동작, favicon 404 방지) -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🔢</text></svg>">
+<style>
+  /* ===== 기본 설정: 교실 TV·전자칠판에서 잘 보이도록 글꼴을 크게 ===== */
+  :root {
+    --main:      #2b6cb0;   /* 메인 파랑 */
+    --main-dark: #1f4e82;
+    --accent:    #dd6b20;   /* 강조 주황(나머지 강조) */
+    --ok:        #2f855a;   /* 정답 초록 */
+    --no:        #c53030;   /* 오답 빨강 */
+    --bg:        #f4f7fb;
+    --card:      #ffffff;
+    --line:      #d7dee8;
+    --text:      #1a202c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 60px;
+    font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 20px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+
+  header { text-align: center; margin-bottom: 28px; }
+  header h1 { font-size: 42px; margin: 0 0 10px; color: var(--main-dark); }
+  .tag {
+    display: inline-block; background: #e6f0fa; color: var(--main-dark);
+    border: 1px solid #b9d3ee; border-radius: 999px;
+    padding: 6px 16px; font-size: 16px; font-weight: bold;
+  }
+
+  /* ===== 탭 네비게이션 ===== */
+  .tabs { display: flex; gap: 10px; justify-content: center; margin-bottom: 24px; flex-wrap: wrap; }
+  .tab-btn {
+    font-family: inherit; font-size: 22px; font-weight: bold; cursor: pointer;
+    padding: 14px 30px; border: 3px solid var(--main); border-bottom: none;
+    border-radius: 14px 14px 0 0; background: #eaf1fa; color: var(--main-dark);
+    transition: background .15s;
+  }
+  .tab-btn:hover { background: #dbe8f7; }
+  .tab-btn.active { background: var(--main); color: #fff; }
+  .tab-btn.active:hover { background: var(--main-dark); }
+  /* 탭 내용(패널): 활성화된 것만 보이기 */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ===== 카드(구역) 공통 ===== */
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 26px; margin-bottom: 28px; box-shadow: 0 2px 10px rgba(0,0,0,.05);
+  }
+  .card h2 {
+    font-size: 28px; margin: 0 0 18px; color: var(--main-dark);
+    border-left: 8px solid var(--main); padding-left: 14px;
+  }
+
+  /* ===== 입력 + 버튼 ===== */
+  .input-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  label.big { font-size: 22px; font-weight: bold; }
+  input[type="number"], input[type="text"] {
+    font-size: 30px; padding: 12px 16px; width: 200px;
+    border: 3px solid var(--main); border-radius: 12px; text-align: center;
+    font-family: inherit;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  button {
+    font-family: inherit; font-size: 24px; font-weight: bold; cursor: pointer;
+    padding: 12px 26px; border: none; border-radius: 12px;
+    background: var(--main); color: #fff; transition: background .15s, transform .05s;
+  }
+  button:hover { background: var(--main-dark); }
+  button:active { transform: translateY(2px); }
+  button.ghost { background: #edf2f7; color: var(--main-dark); border: 2px solid var(--line); }
+  button.ghost:hover { background: #e2e8f0; }
+  .hint-msg { font-size: 17px; color: #4a5568; margin-top: 10px; }
+
+  /* ===== 변환 과정 표 ===== */
+  .steps-area { margin-top: 24px; }
+  table { border-collapse: collapse; width: 100%; font-size: 22px; }
+  th, td { border: 2px solid var(--line); padding: 12px 8px; text-align: center; }
+  th { background: var(--main); color: #fff; font-size: 20px; }
+  tbody tr { opacity: 0; transform: translateY(-8px); transition: opacity .35s, transform .35s; }
+  tbody tr.show { opacity: 1; transform: translateY(0); }
+  td.remainder { font-weight: bold; font-size: 26px; }
+  tr.lit td.remainder { background: #fff2e6; color: var(--accent); box-shadow: inset 0 0 0 3px var(--accent); }
+
+  .read-note { text-align: center; font-size: 18px; color: var(--accent); font-weight: bold; margin: 8px 0 0; }
+
+  /* ===== 결과 & 검산 ===== */
+  .result-box {
+    margin-top: 22px; text-align: center; background: #f0f7f2;
+    border: 3px dashed var(--ok); border-radius: 14px; padding: 20px; display: none;
+  }
+  .result-box.show { display: block; }
+  .result-box .bin {
+    font-size: 52px; font-weight: bold; color: var(--ok); letter-spacing: 6px;
+    font-family: "Consolas", monospace;
+  }
+  .result-box .bin span.new { animation: pop .4s ease; }
+  @keyframes pop { 0%{transform: scale(0); opacity:0;} 60%{transform: scale(1.3);} 100%{transform: scale(1); opacity:1;} }
+  .check {
+    margin-top: 14px; font-size: 20px; color: #2d3748;
+    background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px; display: inline-block;
+  }
+  .check b { color: var(--main-dark); }
+
+  /* ===== 쉬운 방법: 전구 시뮬레이터 ===== */
+  .lamps { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 20px 0 12px; }
+  .lamp {
+    width: 92px; border: 3px solid var(--line); border-radius: 14px;
+    background: #f1f4f8; cursor: pointer; padding: 12px 4px 12px; text-align: center;
+    transition: background .12s, border-color .12s, box-shadow .12s; user-select: none;
+  }
+  .lamp:hover { border-color: var(--main); }
+  .lamp .bulb { font-size: 36px; line-height: 1; filter: grayscale(1); opacity: .28; transition: filter .12s, opacity .12s; }
+  .lamp .val { font-size: 24px; font-weight: bold; color: #4a5568; margin-top: 6px; }
+  .lamp .bit { font-size: 20px; font-weight: bold; color: #a0aec0; }
+  .lamp.on { background: #fff7e0; border-color: var(--accent); box-shadow: 0 0 14px rgba(221,107,32,.45); }
+  .lamp.on .bulb { filter: none; opacity: 1; }
+  .lamp.on .val, .lamp.on .bit { color: var(--accent); }
+  .lamp.hintpulse { animation: hintpulse .7s ease 2; }
+  @keyframes hintpulse {
+    0%,100% { box-shadow: 0 0 0 rgba(43,108,176,0); }
+    50%     { box-shadow: 0 0 18px 4px rgba(43,108,176,.7); border-color: var(--main); }
+  }
+  .sim-status {
+    display: flex; gap: 34px; justify-content: center; align-items: center;
+    font-size: 24px; font-weight: bold; margin: 10px 0; flex-wrap: wrap;
+  }
+  .sim-status .sum { font-size: 34px; padding: 2px 12px; border-radius: 8px; }
+  .sim-status .sum.under { color: var(--main); background: #e6f0fa; }
+  .sim-status .sum.over  { color: var(--no);   background: #fde8e8; }
+  .sim-status .sum.match { color: var(--ok);   background: #e6f6ec; }
+  .sim-status .target { color: var(--main-dark); }
+  .bin-view {
+    text-align: center; font-family: "Consolas", monospace; font-size: 40px;
+    font-weight: bold; letter-spacing: 5px; margin: 8px 0; color: var(--main-dark);
+  }
+  .feedback.info { color: var(--main); }
+
+  /* ===== 연습문제 ===== */
+  .quiz-item {
+    background: #fafcff; border: 2px solid var(--line); border-radius: 12px;
+    padding: 18px; margin-bottom: 16px;
+  }
+  .quiz-q { font-size: 24px; font-weight: bold; margin-bottom: 12px; }
+  .quiz-q .num { color: var(--accent); }
+  .quiz-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .quiz-controls input { width: 220px; font-size: 26px; }
+  .feedback { font-size: 22px; font-weight: bold; margin-top: 10px; min-height: 30px; }
+  .feedback.ok { color: var(--ok); }
+  .feedback.no { color: var(--no); }
+  .quiz-hint {
+    margin-top: 10px; font-size: 18px; color: #4a5568; background: #fff8ec;
+    border: 1px dashed var(--accent); border-radius: 10px; padding: 12px; display: none;
+    white-space: pre-line;
+  }
+  .quiz-hint.show { display: block; }
+  .score { text-align: right; font-size: 20px; font-weight: bold; color: var(--main-dark); }
+  .footer-note { text-align: center; color: #718096; font-size: 15px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>🔢 10진수 → 2진수 변환기</h1>
+    <span class="tag">중학교 정보 · 데이터의 디지털 표현 [9정02-01]</span>
+  </header>
+
+  <!-- ===================== 탭 버튼 ===================== -->
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="basic">➗ 나눗셈으로 변환</button>
+    <button class="tab-btn" data-tab="easy">✨ 쉬운 방법</button>
+  </nav>
+
+  <!-- ===================== 탭 1: 나눗셈 방법 ===================== -->
+  <div class="panel active" id="tab-basic">
+
+  <!-- ===================== 1) 변환기 ===================== -->
+  <section class="card">
+    <h2>1. 직접 변환해 보기</h2>
+    <div class="input-row">
+      <label class="big" for="decInput">10진수 :</label>
+      <input type="number" id="decInput" min="0" max="1023" placeholder="예: 13" value="13">
+      <button id="convertBtn">변환하기 ▶</button>
+      <button class="ghost" id="fastBtn">바로 보기 ⚡</button>
+    </div>
+    <p class="hint-msg">0부터 1023 사이의 정수를 넣어 보세요. 컴퓨터는 <b>2로 계속 나눈 나머지</b>로 2진수를 만듭니다.</p>
+
+    <div class="steps-area" id="stepsArea"></div>
+    <p class="read-note" id="readNote" style="display:none;">↑ 나머지를 <b>아래에서 위로</b> 읽으면 2진수가 됩니다!</p>
+
+    <div class="result-box" id="resultBox">
+      <div>2진수 결과</div>
+      <div class="bin" id="binResult"></div>
+      <div class="check" id="checkText"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 2) 연습문제 ===================== -->
+  <section class="card">
+    <h2>2. 연습문제 (3개)</h2>
+    <div class="score" id="scoreText">맞힌 문제: 0 / 3</div>
+    <div id="quizArea"></div>
+    <div class="input-row" style="justify-content:center; margin-top:6px;">
+      <button id="newQuizBtn">🔄 새 문제 만들기</button>
+    </div>
+    <p class="footer-note">답은 0과 1로만 적어요. (예: 1101) · 힌트 버튼을 누르면 나누는 과정을 볼 수 있어요.</p>
+  </section>
+
+  </div><!-- /tab-basic -->
+
+  <!-- ===================== 탭 2: 쉬운 방법 (내용 추가 예정) ===================== -->
+  <div class="panel" id="tab-easy">
+
+    <!-- 방법 설명 -->
+    <section class="card">
+      <h2>✨ 쉬운 방법: 전구 스위치로 만들기</h2>
+      <p style="font-size:21px; margin:0 0 8px;">2진수의 각 자리는 <b>정해진 값(자릿값)</b>을 가진 <b>전구</b>예요.
+      전구를 켜고(1) 꺼서(0) 켜진 값들의 <b>합</b>이 목표 수와 같아지게 만들면,
+      그 전구 배열이 바로 2진수랍니다!</p>
+      <p class="hint-msg">💡 요령: <b>왼쪽(큰 값)부터</b> "이 값이 남은 수에 들어갈까?" 생각해요. 들어가면 켜기(1), 안 들어가면 끄기(0).</p>
+    </section>
+
+    <!-- 전구 시뮬레이터 -->
+    <section class="card">
+      <div class="input-row">
+        <label class="big" for="targetInput">목표 수 :</label>
+        <input type="number" id="targetInput" min="0" max="255" value="13">
+        <button class="ghost" id="newTargetBtn">🎲 랜덤 목표</button>
+      </div>
+      <p class="hint-msg">0~255 (전구 8개 = 1바이트) 사이의 수를 전구로 만들어 보세요. 전구를 눌러 켜고 끕니다.</p>
+
+      <!-- 전구 8개 (128 ~ 1) -->
+      <div class="lamps" id="lamps"></div>
+
+      <!-- 합계 / 목표 -->
+      <div class="sim-status">
+        <div>현재 합계 <span class="sum" id="sumView">0</span></div>
+        <div>목표 <span class="target" id="targetView">13</span></div>
+      </div>
+
+      <!-- 2진수 결과 -->
+      <div class="bin-view">2진수 : <span id="binView">00000000</span></div>
+
+      <!-- 피드백 -->
+      <div class="feedback" id="simFeedback"></div>
+
+      <!-- 도우미 버튼 -->
+      <div class="input-row" style="justify-content:center; margin-top:8px;">
+        <button id="hintBtn">💡 힌트</button>
+        <button class="ghost" id="resetBtn">🔌 모두 끄기</button>
+      </div>
+    </section>
+
+  </div>
+
+</div>
+
+<script>
+/* =========================================================================
+   핵심 로직: 10진수를 2로 계속 나누어 2진수를 구한다.
+   - 몫이 0이 될 때까지 2로 나눈다.
+   - 매 단계의 '나머지'를 모은 뒤, 거꾸로(아래→위) 읽으면 2진수가 된다.
+   ========================================================================= */
+
+// 변환 과정을 단계별 객체 배열로 만들어 돌려준다.
+function makeSteps(n) {
+  const steps = [];
+  if (n === 0) {                       // 0은 특별히 처리 (0 ÷ 2 = 0 … 0)
+    steps.push({ dividend: 0, quotient: 0, remainder: 0 });
+    return { steps, binary: "0" };
+  }
+  let cur = n;
+  while (cur > 0) {
+    const q = Math.floor(cur / 2);     // 몫
+    const r = cur % 2;                 // 나머지 (0 또는 1)
+    steps.push({ dividend: cur, quotient: q, remainder: r });
+    cur = q;                           // 몫을 다음 단계의 나눠지는 수로
+  }
+  // 나머지를 아래에서 위로(마지막 단계부터) 읽어 2진수 문자열을 만든다.
+  const binary = steps.map(s => s.remainder).reverse().join("");
+  return { steps, binary };
+}
+
+/* ---------- 화면 그리기 ---------- */
+const stepsArea = document.getElementById("stepsArea");
+const resultBox = document.getElementById("resultBox");
+const binResult = document.getElementById("binResult");
+const checkText = document.getElementById("checkText");
+const readNote  = document.getElementById("readNote");
+
+let animTimers = [];                   // 진행 중인 애니메이션 타이머 저장(중복 실행 방지)
+function clearTimers() { animTimers.forEach(t => clearTimeout(t)); animTimers = []; }
+
+// 입력값을 검사해서 유효한 정수를 돌려준다. (문제가 있으면 null)
+function readInput() {
+  const raw = document.getElementById("decInput").value.trim();
+  if (raw === "") { alert("숫자를 먼저 입력하세요."); return null; }
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0 || n > 1023) {
+    alert("0부터 1023 사이의 정수를 입력하세요.");
+    return null;
+  }
+  return n;
+}
+
+// 표의 뼈대(빈 표)를 만든다.
+function buildTable(steps) {
+  let html = '<table><thead><tr>' +
+    '<th>단계</th><th>나눗셈</th><th>몫</th><th>나머지</th>' +
+    '</tr></thead><tbody>';
+  steps.forEach((s, i) => {
+    html += `<tr data-row="${i}">` +
+      `<td>${i + 1}</td>` +
+      `<td>${s.dividend} ÷ 2</td>` +
+      `<td>${s.quotient}</td>` +
+      `<td class="remainder">${s.remainder}</td>` +
+      `</tr>`;
+  });
+  html += '</tbody></table>';
+  stepsArea.innerHTML = html;
+}
+
+// 결과 상자에 2진수를 한 자리씩 채우고, 자릿값 검산을 보여준다.
+function showResult(n, binary, animate) {
+  binResult.innerHTML = "";
+  resultBox.classList.add("show");
+
+  const digits = binary.split("");
+  const reveal = (idx) => {
+    if (idx >= digits.length) { showCheck(n, binary); return; }
+    const span = document.createElement("span");
+    span.textContent = digits[idx];
+    span.className = "new";
+    binResult.appendChild(span);
+    if (animate) animTimers.push(setTimeout(() => reveal(idx + 1), 280));
+    else reveal(idx + 1);
+  };
+  reveal(0);
+}
+
+// 자릿값(2의 거듭제곱) 검산 문장을 만든다. 예: 1101 = 1×8 + 1×4 + 0×2 + 1×1 = 13
+function showCheck(n, binary) {
+  const digits = binary.split("");
+  const len = digits.length;
+  const parts = digits.map((d, i) => {
+    const place = Math.pow(2, len - 1 - i);   // 왼쪽 자리일수록 큰 자릿값
+    return `${d}×${place}`;
+  });
+  checkText.innerHTML =
+    `검산: <b>${binary}</b>(2) = ${parts.join(" + ")} = <b>${n}</b>(10) ✅`;
+}
+
+// 변환 실행 (animate=true면 한 단계씩 천천히 보여 준다)
+function convert(animate) {
+  clearTimers();
+  const n = readInput();
+  if (n === null) return;
+
+  const { steps, binary } = makeSteps(n);
+  buildTable(steps);
+  resultBox.classList.remove("show");
+  readNote.style.display = "none";
+  binResult.textContent = "";
+  checkText.textContent = "";
+
+  const rows = stepsArea.querySelectorAll("tbody tr");
+
+  if (!animate) {
+    // 바로 보기: 모든 행을 즉시 표시
+    rows.forEach(r => { r.classList.add("show"); r.classList.add("lit"); });
+    readNote.style.display = "block";
+    showResult(n, binary, false);
+    return;
+  }
+
+  // 애니메이션: 위에서부터 한 행씩 나타내기
+  rows.forEach((row, i) => {
+    animTimers.push(setTimeout(() => row.classList.add("show"), i * 550));
+  });
+  const afterRows = rows.length * 550 + 300;
+
+  // 모든 행이 나온 뒤, 나머지 칸을 아래→위 순서로 강조
+  animTimers.push(setTimeout(() => {
+    readNote.style.display = "block";
+    for (let i = rows.length - 1, k = 0; i >= 0; i--, k++) {
+      animTimers.push(setTimeout(() => rows[i].classList.add("lit"), k * 260));
+    }
+  }, afterRows));
+
+  // 강조가 끝나면 결과를 한 자리씩 채운다
+  const afterLit = afterRows + rows.length * 260 + 200;
+  animTimers.push(setTimeout(() => showResult(n, binary, true), afterLit));
+}
+
+document.getElementById("convertBtn").addEventListener("click", () => convert(true));
+document.getElementById("fastBtn").addEventListener("click", () => convert(false));
+// 엔터 키로도 변환되게
+document.getElementById("decInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") convert(true);
+});
+
+
+/* =========================================================================
+   연습문제: 무작위 10진수 3개를 내고, 학생이 적은 2진수를 채점한다.
+   ========================================================================= */
+const quizArea  = document.getElementById("quizArea");
+const scoreText = document.getElementById("scoreText");
+let quizNumbers = [];   // 현재 문제의 정답용 10진수들
+let solved = [];        // 각 문제를 맞혔는지 여부
+
+// 1~63 사이의 서로 다른 무작위 수 3개를 뽑는다.
+function pickNumbers() {
+  const set = new Set();
+  while (set.size < 3) {
+    set.add(Math.floor(Math.random() * 63) + 1);   // 1 ~ 63
+  }
+  return [...set];
+}
+
+function renderQuiz() {
+  quizNumbers = pickNumbers();
+  solved = [false, false, false];
+  let html = "";
+  quizNumbers.forEach((num, i) => {
+    html += `
+      <div class="quiz-item">
+        <div class="quiz-q">문제 ${i + 1}. 10진수 <span class="num">${num}</span> 을(를) 2진수로 나타내면?</div>
+        <div class="quiz-controls">
+          <input type="text" id="ans${i}" placeholder="0과 1로 입력" inputmode="numeric" autocomplete="off">
+          <button data-check="${i}">확인</button>
+          <button class="ghost" data-hint="${i}">힌트</button>
+        </div>
+        <div class="feedback" id="fb${i}"></div>
+        <div class="quiz-hint" id="hint${i}"></div>
+      </div>`;
+  });
+  quizArea.innerHTML = html;
+  updateScore();
+}
+
+// 학생 답 채점
+function checkAnswer(i) {
+  const raw = document.getElementById("ans" + i).value.trim();
+  const fb = document.getElementById("fb" + i);
+  if (raw === "") { fb.className = "feedback no"; fb.textContent = "답을 입력하세요."; return; }
+  if (!/^[01]+$/.test(raw)) {
+    fb.className = "feedback no";
+    fb.textContent = "❌ 2진수는 0과 1로만 적어요.";
+    return;
+  }
+  const correct = makeSteps(quizNumbers[i]).binary;
+  // 앞의 불필요한 0을 제거해 비교 (예: 001101 → 1101)
+  const student = raw.replace(/^0+(?=\d)/, "");
+  if (student === correct) {
+    fb.className = "feedback ok";
+    fb.textContent = "✅ 정답입니다! 잘했어요.";
+    solved[i] = true;
+  } else {
+    fb.className = "feedback no";
+    fb.textContent = "❌ 다시 해 볼까요? 힌트를 눌러 나누는 과정을 보세요.";
+    solved[i] = false;
+  }
+  updateScore();
+}
+
+// 힌트: 해당 수의 2로 나누는 과정을 글로 보여 준다.
+function showHint(i) {
+  const box = document.getElementById("hint" + i);
+  const { steps, binary } = makeSteps(quizNumbers[i]);
+  let text = `💡 ${quizNumbers[i]} 을(를) 2로 계속 나눠 봅시다.\n`;
+  steps.forEach((s, k) => {
+    text += `${k + 1}단계: ${s.dividend} ÷ 2 = 몫 ${s.quotient}, 나머지 ${s.remainder}\n`;
+  });
+  text += `나머지를 아래에서 위로 읽으면 → ${binary}`;
+  box.textContent = text;
+  box.classList.toggle("show");
+}
+
+function updateScore() {
+  const cnt = solved.filter(Boolean).length;
+  scoreText.textContent = `맞힌 문제: ${cnt} / 3`;
+}
+
+// 버튼 클릭을 한곳에서 처리 (이벤트 위임)
+quizArea.addEventListener("click", e => {
+  if (e.target.dataset.check !== undefined) checkAnswer(Number(e.target.dataset.check));
+  if (e.target.dataset.hint  !== undefined) showHint(Number(e.target.dataset.hint));
+});
+// 연습문제 입력창에서 엔터로 확인
+quizArea.addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.id && e.target.id.startsWith("ans")) {
+    checkAnswer(Number(e.target.id.replace("ans", "")));
+  }
+});
+document.getElementById("newQuizBtn").addEventListener("click", renderQuiz);
+
+/* =========================================================================
+   쉬운 방법 시뮬레이터: 8개의 전구(자릿값 128~1)를 켜고 꺼서 목표 수 만들기.
+   - 켜진 전구들의 자릿값 합이 목표와 같아지면 정답.
+   - 전구의 on/off 배열이 그대로 2진수가 된다.
+   ========================================================================= */
+const PLACE_VALUES = [128, 64, 32, 16, 8, 4, 2, 1];   // 왼쪽이 가장 큰 자리
+let lampState = [0,0,0,0,0,0,0,0];                    // 각 전구 켜짐(1)/꺼짐(0)
+let target = 13;                                      // 만들어야 할 목표 수
+
+const lampsEl     = document.getElementById("lamps");
+const sumView     = document.getElementById("sumView");
+const targetView  = document.getElementById("targetView");
+const binView     = document.getElementById("binView");
+const simFeedback = document.getElementById("simFeedback");
+const targetInput = document.getElementById("targetInput");
+
+// 전구 8개를 화면에 만든다.
+function buildLamps() {
+  lampsEl.innerHTML = "";
+  PLACE_VALUES.forEach((v, i) => {
+    const div = document.createElement("div");
+    div.className = "lamp";
+    div.dataset.idx = i;
+    div.innerHTML = `<div class="bulb">💡</div><div class="val">${v}</div><div class="bit">0</div>`;
+    lampsEl.appendChild(div);
+  });
+}
+
+// 켜진 전구들의 자릿값 합
+function currentSum() {
+  return PLACE_VALUES.reduce((acc, v, i) => acc + (lampState[i] ? v : 0), 0);
+}
+
+// 현재 상태를 화면에 반영 (전구 색, 합계, 2진수, 피드백)
+function refreshSim() {
+  [...lampsEl.children].forEach((el, i) => {
+    el.classList.toggle("on", lampState[i] === 1);
+    el.classList.remove("hintpulse");        // 상태가 바뀌면 이전 힌트 표식은 지운다
+    el.querySelector(".bit").textContent = lampState[i];
+  });
+
+  const sum = currentSum();
+  sumView.textContent = sum;
+  targetView.textContent = target;
+  binView.textContent = lampState.join("");                 // 8자리 2진수(앞 0 포함)
+
+  // 합계 색: 맞음/부족/초과
+  sumView.className = "sum " + (sum === target ? "match" : sum < target ? "under" : "over");
+
+  // 학습 피드백
+  if (sum === target) {
+    const trimmed = lampState.join("").replace(/^0+(?=\d)/, "");     // 앞 0 제거
+    const parts = PLACE_VALUES.filter((v, i) => lampState[i]).join(" + ") || "0";
+    simFeedback.className = "feedback ok";
+    simFeedback.textContent = `🎉 정답! ${target} = ${parts}  →  2진수 ${trimmed}`;
+  } else if (sum < target) {
+    simFeedback.className = "feedback info";
+    simFeedback.textContent = `🔽 아직 ${target - sum} 만큼 부족해요. 전구를 더 켜 볼까요?`;
+  } else {
+    simFeedback.className = "feedback no";
+    simFeedback.textContent = `🔼 ${sum - target} 만큼 넘었어요! 켠 전구 중 하나를 꺼 보세요.`;
+  }
+}
+
+// 목표 수를 새로 정하면 전구를 모두 끄고 다시 시작
+function setTarget(n) {
+  target = n;
+  lampState = [0,0,0,0,0,0,0,0];
+  refreshSim();
+}
+
+// 전구 클릭 → 켜고 끄기 (토글)
+lampsEl.addEventListener("click", e => {
+  const lamp = e.target.closest(".lamp");
+  if (!lamp) return;
+  const i = Number(lamp.dataset.idx);
+  lampState[i] = lampState[i] ? 0 : 1;
+  refreshSim();
+});
+
+// 목표 입력창: 0~255 정수일 때만 반영
+targetInput.addEventListener("input", () => {
+  const n = Number(targetInput.value);
+  if (Number.isInteger(n) && n >= 0 && n <= 255) setTarget(n);
+});
+
+// 랜덤 목표 (0~255)
+document.getElementById("newTargetBtn").addEventListener("click", () => {
+  const n = Math.floor(Math.random() * 256);
+  targetInput.value = n;
+  setTarget(n);
+});
+
+// 모두 끄기
+document.getElementById("resetBtn").addEventListener("click", () => {
+  lampState = [0,0,0,0,0,0,0,0];
+  refreshSim();
+});
+
+// 힌트: 남은 값에 들어갈 수 있는 가장 큰(아직 꺼진) 전구를 반짝여 알려 준다.
+document.getElementById("hintBtn").addEventListener("click", () => {
+  [...lampsEl.children].forEach(el => el.classList.remove("hintpulse"));  // 이전 힌트 표식 모두 지우기
+  const remaining = target - currentSum();
+  if (remaining <= 0) { refreshSim(); return; }
+  for (let i = 0; i < 8; i++) {
+    if (!lampState[i] && PLACE_VALUES[i] <= remaining) {
+      const el = lampsEl.children[i];
+      el.classList.remove("hintpulse");
+      void el.offsetWidth;                 // 애니메이션 재실행을 위한 리플로우
+      el.classList.add("hintpulse");
+      simFeedback.className = "feedback info";
+      simFeedback.textContent = `💡 남은 값 ${remaining}에 자릿값 ${PLACE_VALUES[i]}이(가) 들어가요. 이 전구를 켜 볼까요?`;
+      return;
+    }
+  }
+});
+
+/* =========================================================================
+   탭 전환: 버튼의 data-tab 값에 맞는 패널만 보이게 한다.
+   ========================================================================= */
+const tabButtons = document.querySelectorAll(".tab-btn");
+tabButtons.forEach(btn => {
+  btn.addEventListener("click", () => {
+    const target = btn.dataset.tab;                 // "basic" 또는 "easy"
+    // 모든 버튼/패널을 끈 뒤, 선택한 것만 켠다.
+    tabButtons.forEach(b => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".panel").forEach(p =>
+      p.classList.toggle("active", p.id === "tab-" + target)
+    );
+  });
+});
+
+/* ---------- 처음 실행 시 ---------- */
+renderQuiz();                 // 연습문제 3개 생성
+convert(false);               // 기본값 13을 바로 변환해 예시로 보여 주기
+buildLamps();                 // 쉬운 방법 전구 8개 생성
+setTarget(13);                // 쉬운 방법 기본 목표 13
+</script>
+</body>
+</html>
